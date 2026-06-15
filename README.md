@@ -14,6 +14,7 @@
   - 发送电子邮件（SMTP）
   - 发送钉钉消息（Webhook）
 - **多语言支持**：支持普通话、粤语、台湾国语、英语、日语、韩语等14种语言
+- **多智能体协作**：支持组合任务，如"查询天气→发送邮件"
 
 ## 技术栈
 
@@ -127,6 +128,51 @@ llm_judge → [有tool_calls] → call_tool → llm_response
 - 默认启用 LangGraph 版本（`use_langgraph=True`）
 - 可通过 API 参数切换：`{"use_langgraph": false}` 使用原有模式
 
+### 多智能体组合任务
+
+本项目支持多智能体协作处理组合任务，如"查询天气→发送邮件"：
+
+#### 架构设计
+
+```
+用户输入 → Coordinator(任务规划) → 路由分发
+                              ↓
+              ┌───────────────┼───────────────┐
+              ↓               ↓               ↓
+          Weather        Email           Combined
+          Agent          Agent         (先查天气)
+              ↓               ↓               ↓
+              └───────────────┼───────────────┘
+                              ↓
+                        Response
+                        Agent → 最终回复
+```
+
+#### 4个Agent职能
+
+1. **Coordinator** - 分析用户意图，提取城市/邮箱等关键信息
+2. **Weather Agent** - 查询指定城市天气
+3. **Email Agent** - 发送邮件（邮件正文可自动包含天气信息）
+4. **Response Agent** - 综合所有结果生成最终回复
+
+#### 组合任务示例
+
+输入："帮我查下北京天气，然后发到 kill123321gg@gmail.com"
+
+处理流程：
+1. Coordinator 分析为 combined 任务，提取城市=北京，邮箱=kill123321gg@gmail.com
+2. Weather Agent 查询北京天气
+3. Email Agent 将天气信息作为邮件正文发送
+4. Response Agent 生成最终回复
+
+#### 启动多智能体版本
+
+```bash
+python multi_agent_app.py
+```
+
+然后在前端输入组合任务即可。
+
 ### 设置选项
 
 - **模型选择**：支持切换 qwen3:0.6b、qwen3:8b、deepseek-r1:7b
@@ -138,10 +184,12 @@ llm_judge → [有tool_calls] → call_tool → llm_response
 
 ```
 ai-agent/
-├── app.py              # Flask 后端主程序
+├── app.py              # Flask 后端主程序（单智能体版本）
+├── multi_agent_app.py  # 多智能体版本（支持组合任务）
 ├── tools.py            # 工具函数（天气、股票、邮件、钉钉）
 ├── requirements.txt    # Python 依赖
 ├── .env.example        # 环境变量配置示例
+├── .env                # 环境变量配置（需自行创建）
 ├── .gitignore          # Git 忽略文件
 ├── public/
 │   ├── index.html      # 前端页面
